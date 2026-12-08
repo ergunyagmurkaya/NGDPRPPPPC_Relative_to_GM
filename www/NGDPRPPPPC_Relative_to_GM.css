@@ -27,3 +27,45 @@
     margin-top: 5px;
     margin-bottom: 5px;
 }
+
+
+/* =========================================
+   Add year button when disabled
+   ========================================= */
+
+/* Add year button - disabled appearance */
+button#add_year:disabled,
+button#add_year.disabled,
+button#add_year[disabled],
+button#add_year[aria-disabled="true"] {
+    background-color: #bdbdbd !important;
+    border-color: #bdbdbd !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+}
+
+/* Prevent hover from changing disabled appearance */
+button#add_year:disabled:hover,
+button#add_year.disabled:hover,
+button#add_year[disabled]:hover {
+    background-color: #bdbdbd !important;
+    border-color: #bdbdbd !important;
+    color: #ffffff !important;
+}
+
+button#add_year:disabled {
+    background-color: #999999 !important;
+    background: #999999 !important;
+    border-color: #999999 !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+}
+
+/* Also change the icon and label */
+button#add_year:disabled span,
+button#add_year:disabled i {
+    color: #ffffff !important;
+}
