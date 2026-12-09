@@ -34,7 +34,7 @@ years <- as.character(1980:2025)
 df1 <- data1  %>% select( COUNTRY.ID, INDICATOR.ID,  all_of(years))
 df1_gdppc <- df1 %>% filter (INDICATOR.ID == "NGDPRPPPPC")
 df1_pop <- df1 %>% filter (INDICATOR.ID == "LP") %>% subset()
-# 10 countries with the most populations in 2025
+
 
 
 # NGDPRPPP is not available to me through WEO, so I calculate it by multiplying NGDPRPPPPC and LP.
@@ -64,7 +64,10 @@ MeanPPC[3,3:48] <- as.numeric( MeanPPC[1,3:48] / MeanPPC[2,3:48]) # Total GDP / 
 
 # Some other variables
 selected_pop10 <- df1_pop[order(df1_pop[[48]], decreasing = TRUE, na.last = NA)[1:10], ]
-unique_countries2 <- unique(data1[, c("COUNTRY.ID", "COUNTRY")])
+# 10 countries with the most populations in 2025
+
+unique_countries2 <- unique(data1[, c("COUNTRY.ID", "COUNTRY")]) %>% 
+  arrange(COUNTRY.ID)
 new_row <- data.frame(COUNTRY.ID = "GM",  COUNTRY = "Global Mean" )  
 unique_countries1 <- bind_rows( new_row, unique_countries2)
 # View(unique_countries1)
@@ -103,6 +106,7 @@ RelativeNGDPPC_long <- RelativeNGDPPC %>%
 # Define UI with css                                                              ### UI
 ui <- fluidPage(
     theme = shinytheme ("spacelab"),
+    shinyjs::useShinyjs(),
     tags$head(
       tags$link(
         rel = "stylesheet",
@@ -136,7 +140,7 @@ ui <- fluidPage(
                   "The empty values are not filled. I see that as a possible cause of error, but I didn't filled them with estimations, because I need to check first which country founded in which year.", br(), 
                   "In the tab 'NGDPRPPPPC and GM', I visualize that GM among countries' GDP per Capita over the years.", br(),
                   "Later I divide each NGDPRPPPPC to GM for each year, creating the NGDPRPPPPC relative to GM.", br(),
-                  "In the tab 'NGDPRPPPPC Relative to GM (& Base = 1)', I visualize that GDP per Capita relative to GM, and GM as base = 1.",br(),br(),
+                  "In the tab 'NGDPRPPPPC Relative to GM (GM = 1)', I visualize that GDP per Capita relative to GM, and GM as base = 1.",br(),br(),
                   "The top 10 most populous countries are selected based on the populations in 2025."),
                h2("Link to Raw Data:", style = "text-align: center; margin-top: 50px;"), 
                p("https://data.imf.org/-/media/iData/External-Storage/Documents/0FA3DC49A04D446E9D69DBEB29979E1C/en/WEOOct2026all.xlsx"),
@@ -179,7 +183,7 @@ ui <- fluidPage(
                
       ), # End of tabPanel NGDPRPPPPC and GM
       
-      tabPanel ("NGDPRPPPPC Relative to GM (& Base = 1)",
+      tabPanel ("NGDPRPPPPC Relative to GM (GM = 1)",
                 sidebarPanel( width = 3,
                   class = "checkbox-scrollable",
                   tags$p("At page-load, the top 10 most populous countries are selected based on the populations in 2025."),
@@ -200,18 +204,21 @@ ui <- fluidPage(
                 ), # End of sidebarPanel 
                 
                 mainPanel( width = 9,
-                  h3("NGDPRPPPPC Relative to GM (& Base = 1)"), 
+                  h3("NGDPRPPPPC Relative to GM (GM = 1)"), 
                   plotOutput("RelativeNGDPPC_long")
                 ) # End of mainPanel
                 
-                ), # End of tabPanel NGDPRPPPPC Relative to GM (& Base = 1)
+                ), # End of tabPanel NGDPRPPPPC Relative to GM (GM = 1)
                 
       tabPanel("Graphs with Input" , 
-               sidebarPanel( width = 3, h3 ("Input"),
-                             p("Please insert at least two years and values to compare."), 
-                             div(
-                             rHandsontableOutput("user_input_table", width = "95%",)
-                             ), 
+               sidebarPanel( width = 3,  
+                             div( class = "user-input-container",
+                               h3 ("Input"),
+                               p("Please insert at least two years and values to compare."),
+                             rHandsontableOutput("user_input_table", 
+                                                 width = "100%",),
+                             div (  
+                             class = "year-buttons", 
                              actionButton(
                                "add_year",
                                "Add year",
@@ -223,8 +230,35 @@ ui <- fluidPage(
                                "Delete year",
                                icon = icon("trash"),
                                class = "btn-danger"
+                             ) 
+                             ) # End of buttons div.
+                             ), # End of user-input div.
+                             # Country filter
+                             hr(),
+                             h3("Filters:"),
+                             
+                             selectizeInput(
+                               inputId = "checkbox_group_3",
+                               label = "Countries",
+                               choices = setNames(
+                                 unique_countries2$COUNTRY.ID,
+                                 paste(
+                                   unique_countries2$COUNTRY.ID,
+                                   unique_countries2$COUNTRY,
+                                   sep = " - "
+                                 )
+                               ),
+                               selected = NULL,
+                               multiple = TRUE,
+                               width = "100%",
+                               options = list(
+                                 placeholder = "Search and select countries",
+                                 plugins = list("remove_button")
+                               )
                              )
-                             ), # End if sidebarPanel
+                             
+               ), # End of sidebarPanel
+
                mainPanel( width = 9, 
                           wellPanel(
                             style = "background-color: #F0F2F5; border: 1px solid #D5D8DC;
@@ -242,7 +276,7 @@ ui <- fluidPage(
                                 width = 6,
                                 checkboxInput(
                                   "compare_relative",
-                                  "Compare Relative Values against Global Mean, Base = 1",
+                                  "Compare Relative Values against Global Mean",
                                   value = FALSE
                                 )
                               )
@@ -308,7 +342,7 @@ server <- function(input, output, session) {                                    
     flag_weighted_palette$iso_alpha3
   )
   # View(all_country_colors)
-    
+  all_country_colors["GM"] <- "#345D85" 
 
  
   ## CHAPTER 2: Visualizing the Countries Together and Global Mean: 
@@ -336,7 +370,7 @@ server <- function(input, output, session) {                                    
                        max.overlaps = Inf, max.iter = 10000, max.time = 2, segment.color = NA, show.legend = FALSE ) +
       scale_x_continuous(expand = expansion(mult = c(0.02, 0.02))  ) +
       coord_cartesian(clip = "off") +
-      labs(x = "Year", y = "GDP per Capita Relative to Global Mean", title = "GDP per Capita relative to Global Mean Prod. per Capita (Base = 1 red dashed)") +
+      labs(x = "Year", y = "GDP per Capita and Global Mean", title = "GDP per Capita and Global Mean Prod. per Capita") +
       theme(legend.position = "none")
     # plot.margin = margin(5.5, 35, 5.5, 5.5)
   }, height = 700, res = 96)   
@@ -377,10 +411,10 @@ server <- function(input, output, session) {                                    
         aes(x = x, xend = xend, y = y, yend = yend),
         inherit.aes = FALSE,
         linetype = "dashed",
-        color = "red"
+        color = all_country_colors[["GM"]]
       ) +
       coord_cartesian(clip = "off") +
-      labs(x = "Year", y = "GDP per Capita Relative to Global Mean", title = "GDP per Capita relative to Global Mean Prod. per Capita (Base = 1 red dashed)") +
+      labs(x = "Year", y = "GDP per Capita Relative to Global Mean", title = "GDP per Capita relative to Global Mean Prod. per Capita (Base = 1 dashed)") +
       theme(legend.position = "none")
     # plot.margin = margin(5.5, 35, 5.5, 5.5)
   }, height = 700, res = 96)   
@@ -431,28 +465,37 @@ server <- function(input, output, session) {                                    
   
   # 2. Display editable table
   
-  output$user_input_table <- renderRHandsontable({                                ## Output Input Table
+  ## Output Input Table
     
-    rhandsontable(
-      user_table(),
-      rowHeaders = FALSE,
-      stretchH = "all",
-      selectCallback = TRUE
-    ) %>%
+    output$user_input_table <- renderRHandsontable({
       
-      hot_col(
-        "Year",
-        format = "0",
-        type = "numeric"
+      table_width <- session$clientData$output_user_input_table_width
+      req(table_width, table_width > 1)
+      
+      year_width <- floor(table_width * 0.375)
+      value_width <- table_width - year_width - 1
+      
+      rhandsontable(
+        user_table(),
+        rowHeaders = FALSE,
+        stretchH = "none",
+        overflow = "visible",
+        selectCallback = TRUE
       ) %>%
+        hot_col(
+          "Year",
+          format = "0",
+          type = "numeric"
+        ) %>%
+        hot_col(
+          "Value",
+          format = "0.00",
+          type = "numeric"
+        ) %>%
+        hot_cols(colWidths = c(year_width, value_width)) %>%
+        hot_rows(rowHeights = 28)
       
-      hot_col(
-        "Value",
-        format = "0.00",
-        type = "numeric"
-      )
-    
-  })
+    })
   
   
   # 3. Save user changes automatically
@@ -515,7 +558,7 @@ server <- function(input, output, session) {                                    
         
       }
       
-    }, delay = 5)
+    }, delay = 0.5)
     
   }, ignoreInit = TRUE)
   
@@ -558,34 +601,9 @@ server <- function(input, output, session) {                                    
     
   }, ignoreInit = TRUE)
   
-  # 5. Calculate minimum and maximum years automatically
-  
-  user_year_range <- reactive({
-    
-    valid_data <- user_table() %>%
-      filter(
-        !is.na(Year),
-        !is.na(Value)
-      )
-    
-    req(nrow(valid_data) >= 2)
-    
-    validate(
-      need(
-        n_distinct(valid_data$Year) >= 2,
-        "Please enter at least two different years."
-      )
-    )
-    
-    list(
-      min_year = min(valid_data$Year),
-      max_year = max(valid_data$Year)
-    )
-    
-  })
   
   
-  # 6. Create combined graph
+  # 5. Create combined graph
   
   output$user_input_graph <- renderPlot({                                       ## OUTPUT USER INPUT GRAPH
     
@@ -611,127 +629,157 @@ server <- function(input, output, session) {                                    
     min_year <- min(user_data$Year)
     max_year <- max(user_data$Year)
     
-    # Combined Data - ---
+    # Combined Data ---
     
-    combined_data <- reactive({
+    # Get the selected countries
+    
+    selected_countries <- input$checkbox_group_3
+    
+    # Require a comparison method
+    
+    req(
+      input$compare_absolute ||
+        input$compare_relative
+    )
+    
+    # Determine comparison method
+    
+    relative_mode <- !isTRUE(input$compare_absolute) &&
+      isTRUE(input$compare_relative)
+    
+    
+    # OPTION 1:
+    # Compare Input with NGDPRPPPPC and Global Mean
+    
+    if (!relative_mode) {
       
-      req(
-        input$compare_absolute ||
-          input$compare_relative
-      )
-      
-      # Get valid user observations
-      
-      user_data <- user_table() %>%
+      data_filtered_t_input_1 <- NGDPPC_long %>%
         filter(
-          !is.na(Year),
-          !is.na(Value)
+          COUNTRY.ID %in% c("GM", selected_countries),
+          year >= min_year,
+          year <= max_year
+        ) %>%
+        select(
+          COUNTRY.ID,
+          year,
+          gdppc
         )
       
-      req(n_distinct(user_data$Year) >= 2)
-      
-      
-      # OPTION 1:
-      # Compare Input with NGDPRPPPPC and Global Mean
-      
-      if (isTRUE(input$compare_absolute)) {
-        
-        data_filtered_t_input_1 <- NGDPPC_long %>%
-          dplyr::filter(COUNTRY.ID %in% unique_countries1) %>%
-          filter(
-            year >= min_year,
-            year <= max_year
-          )
-        
-        user_data <- user_data %>%
-          transmute(
-            COUNTRY.ID = "User input",
-            year = Year,
-            gdppc = Value
-          )
-        
-        combined_data <- bind_rows(
-          data_filtered_t_input_1,
-          user_data
+      user_data <- user_data %>%
+        transmute(
+          COUNTRY.ID = "User input",
+          year = Year,
+          gdppc = Value
         )
-        
-      }
       
-      # OPTION 2:
-      # Compare Input with NGDPRPPPPC Relative to GM and Base = 1
-      
-      else if (isTRUE(input$compare_relative)) {
-        
-        # Existing relative data
-        data_filtered_t_input_2 <- RelativeNGDPPC_long %>%
-          dplyr::filter(COUNTRY.ID %in% input$checkbox_group_2) %>%
-          filter(
-            year >= min_year,
-            year <= max_year
-          )
-        
-        # Extract Global Mean for each year
-        global_mean <- NGDPPC_long %>%
-          filter(
-            COUNTRY.ID == "GM",
-            year >= min_year,
-            year <= max_year
-          ) %>%
-          select(
-            year,
-            global_mean = gdppc
-          )
-        
-        # Convert absolute user input into relative values
-        user_data <- user_data %>%
-          left_join(
-            global_mean,
-            by = c("Year" = "year")
-          ) %>%
-          mutate(
-            relative_value = Value / global_mean
-          ) %>%
-          transmute(
-            COUNTRY.ID = "User input",
-            year = Year,
-            gdppc = relative_value
-          )
-        
-        # Combine datasets
-        combined_data <- bind_rows(
-          data_filtered_t_input_2,
-          user_data
-        )
-        validate(
-          need(
-            all(!is.na(user_data$global_mean)),
-            "Global Mean data is missing for one or more entered years."
-          )
-        )
-      }
-      
-      combined_data
-      
-    })
-    
-    # End of Combined Data - Reactive ---
-    
-    # Rename user data to match existing dataset
-    
-    user_data <- user_data %>%
-      transmute(
-        COUNTRY.ID = "User input",
-        year = Year,
-        gdppc = Value
+      combined_data <- bind_rows(
+        data_filtered_t_input_1,
+        user_data
       )
+      
+    }
     
-
     
-
+    # OPTION 2:
+    # Compare Input with NGDPRPPPPC Relative to GM and Base = 1
+    
+    else {
+      
+      # Filter the selected countries
+      
+      data_filtered_t_input_2 <- RelativeNGDPPC_long %>%
+        filter(
+          COUNTRY.ID %in% selected_countries,
+          year >= min_year,
+          year <= max_year
+        ) %>%
+        transmute(
+          COUNTRY.ID,
+          year,
+          gdppc = rngdppc
+        )
+      
+      # Extract Global Mean for each year
+      
+      global_mean <- NGDPPC_long %>%
+        filter(
+          COUNTRY.ID == "GM",
+          year >= min_year,
+          year <= max_year
+        ) %>%
+        select(
+          year,
+          global_mean = gdppc
+        )
+      
+      # Join user input with Global Mean
+      
+      user_data <- user_data %>%
+        left_join(
+          global_mean,
+          by = c("Year" = "year")
+        )
+      
+      # Check whether Global Mean is available
+      
+      validate(
+        need(
+          all(
+            is.finite(user_data$global_mean) &
+              user_data$global_mean > 0
+          ),
+          "Global Mean data is missing or invalid for one or more entered years."
+        )
+      )
+      
+      # Convert absolute user input into relative values
+      
+      user_data <- user_data %>%
+        transmute(
+          COUNTRY.ID = "User input",
+          year = Year,
+          gdppc = Value / global_mean
+        )
+      
+      # Combine datasets
+      
+      combined_data <- bind_rows(
+        data_filtered_t_input_2,
+        user_data
+      )
+      
+    }
+    
+    # End of Combined Data ---
     
     # Plot
     
-    plot_data <- combined_data()
+    plot_data <- combined_data
+
+    
+    # Get the first observation of each series
+    
+    first_values <- plot_data %>%
+      filter(is.finite(gdppc)) %>%
+      group_by(COUNTRY.ID) %>%
+      slice_min(year, n = 1, with_ties = FALSE) %>%
+      ungroup()
+    
+    # Get the last observation of each series
+    
+    last_values <- plot_data %>%
+      filter(is.finite(gdppc)) %>%
+      group_by(COUNTRY.ID) %>%
+      slice_max(year, n = 1, with_ties = FALSE) %>%
+      ungroup()
+    
+    # Format numerical labels
+    
+    format_value <- scales::label_number(
+      accuracy = if (relative_mode) 0.01 else 1,
+      big.mark = ","
+    )
+    
     
     ggplot(
       plot_data,
@@ -743,19 +791,107 @@ server <- function(input, output, session) {                                    
       )
     ) +
       geom_line(linewidth = 1) +
-      geom_point(size = 2) +
-      scale_color_manual( values = c(
+      geom_point(
+        data = plot_data %>%
+          filter(COUNTRY.ID == "User input"),
+        size = 2
+      ) +
+      
+      
+      # Global Mean reference line in relative mode
+      {
+        if (relative_mode) {
+          geom_segment(
+            data = data.frame(
+              x = min_year,
+              xend = max_year,
+              y = 1,
+              yend = 1
+            ),
+            aes(
+              x = x,
+              xend = xend,
+              y = y,
+              yend = yend,
+              color = "GM"
+            ),
+            inherit.aes = FALSE,
+            linetype = "dashed",
+            linewidth = 1,
+            show.legend = TRUE
+          )
+        }
+      } +
+      # End of - Global Mean reference line in relative mode
+      
+      # Labels for starting values
+      
+      geom_text_repel(
+        data = first_values,
+        aes(label = format_value(gdppc)),
+        direction = "y",
+        hjust = 1,
+        nudge_x = -0.02 * (max_year - min_year),
+        size = 3.5,
+        segment.color = NA,
+        show.legend = FALSE
+      ) +
+      
+      # Labels for ending values
+      
+      geom_text_repel(
+        data = last_values,
+        aes(label = paste0(
+          ifelse(COUNTRY.ID == "User input", "Input", COUNTRY.ID),
+          "\n",
+          format_value(gdppc)
+        )),
+        direction = "y",
+        hjust = 0,
+        nudge_x = 0.02 * (max_year - min_year),
+        size = 3.5,
+        segment.color = NA,
+        show.legend = FALSE
+      ) +
+      
+      scale_color_manual(
+        values = c(
           all_country_colors,
           "User input" = "#D55E00"
         ),
-        na.value = "grey50"
+        labels = function(x) {
+          case_when(
+            x == "GM" ~ "Global Mean",
+            x == "User input" ~ "Input",
+            TRUE ~ x
+          )
+        }
       ) +
-      scale_x_continuous( breaks = pretty( c(min_year, max_year), n = 10 )) +
+      scale_x_continuous(
+        breaks = function(x) {
+          b <- pretty(c(min_year, max_year), n = 10)
+          b[b == floor(b) & b >= min_year & b <= max_year]
+        },
+        expand = expansion(mult = c(0.12, 0.20))
+      ) +
+      
+      coord_cartesian(clip = "off") +
       
       labs(
-        title = "NGDPRPPPPC, GM and User Input",
+        title = if (relative_mode) {
+          "NGDPRPPPPC Relative to GM and Input"
+        } else {
+          "NGDPRPPPPC, GM and Input"
+        },
+        
         x = "Year",
-        y = "GDP per Capita (PPP international dollars)",
+        
+        y = if (relative_mode) {
+          "GDP per Capita Relative to Global Mean"
+        } else {
+          "GDP per Capita (PPP international dollars)"
+        },
+        
         color = "Country / Series"
       ) +
       

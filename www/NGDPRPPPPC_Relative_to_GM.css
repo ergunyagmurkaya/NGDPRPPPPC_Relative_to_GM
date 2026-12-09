@@ -28,44 +28,109 @@
     margin-bottom: 5px;
 }
 
+/* =========================================
+   Responsive user-input table
+   ========================================= */
+
+/* Common parent container */
+.user-input-container {
+    width: 100%;
+}
+
+/* Input table */
+#user_input_table {
+    width: 100%;
+    margin-bottom: 5px;
+}
+
+/* Year button container */
+.year-buttons {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 5px;
+}
+
+/* Year buttons */
+#add_year,
+#delete_year {
+    width: auto;
+    padding: 4px 6px;
+    font-size: clamp(11px, 0.9vw, 13px);
+    margin: 0;
+    white-space: nowrap;
+}
+
+
+/* Responsive user-input table */
+#user_input_table {
+    max-width: 1000px;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+/* Responsive table font size */
+#user_input_table td,
+#user_input_table th,
+#user_input_table .handsontableInput {
+    font-size: clamp(11px, 0.9vw, 13px);
+}
+
+/* Mobile devices */
+@media (max-width: 767px) {
+    #user_input_table {
+        max-width: 100%;
+    }
+
+    #user_input_table td,
+    #user_input_table th,
+    #user_input_table .handsontableInput {
+        font-size: 16px;
+    }
+}
+
+/* =========================================
+   Country filter for Graphs with Input
+   ========================================= */
+
+#checkbox_group_3 + .selectize-control {
+    width: 100%;
+}
+
+#checkbox_group_3 + .selectize-control .selectize-input,
+#checkbox_group_3 + .selectize-control .selectize-input input,
+#checkbox_group_3 + .selectize-control .selectize-dropdown {
+    font-size: clamp(11px, 0.9vw, 13px);
+}
+
+/* Mobile devices */
+
+@media (max-width: 767px) {
+
+    #checkbox_group_3 + .selectize-control .selectize-input,
+    #checkbox_group_3 + .selectize-control .selectize-input input {
+        font-size: 16px;
+    }
+
+}
+
 
 /* =========================================
    Add year button when disabled
    ========================================= */
 
-/* Add year button - disabled appearance */
-button#add_year:disabled,
-button#add_year.disabled,
-button#add_year[disabled],
-button#add_year[aria-disabled="true"] {
-    background-color: #bdbdbd !important;
-    border-color: #bdbdbd !important;
+#add_year:disabled,
+#add_year:disabled:hover,
+#add_year:disabled:focus {
+    background: #999999 !important;
+    border-color: #999999 !important;
     color: #ffffff !important;
     opacity: 1 !important;
     cursor: not-allowed !important;
     box-shadow: none !important;
 }
 
-/* Prevent hover from changing disabled appearance */
-button#add_year:disabled:hover,
-button#add_year.disabled:hover,
-button#add_year[disabled]:hover {
-    background-color: #bdbdbd !important;
-    border-color: #bdbdbd !important;
-    color: #ffffff !important;
-}
 
-button#add_year:disabled {
-    background-color: #999999 !important;
-    background: #999999 !important;
-    border-color: #999999 !important;
-    color: #ffffff !important;
-    opacity: 1 !important;
-    cursor: not-allowed !important;
-}
 
-/* Also change the icon and label */
-button#add_year:disabled span,
-button#add_year:disabled i {
-    color: #ffffff !important;
-}
